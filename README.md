@@ -2,7 +2,7 @@
 
 ## 1. Descripción
 
-Proyecto académico desarrollado para la asignatura Análisis y Diseño de Algoritmos. Su propósito es construir un programa que dé solución a los requerimientos planteados por el docente de geometría de grado séptimo, mediante algoritmos que permitan identificar figuras geométricas formadas por conjuntos de puntos en el plano cartesiano, calcular sus áreas, contabilizarlas, ordenarlas y representarlas gráficamente.
+Proyecto  desarrollado para la asignatura Análisis y Diseño de Algoritmos. Su propósito es construir un programa que dé solución a los requerimientos planteados por el docente de geometría de grado séptimo, mediante algoritmos que permitan identificar figuras geométricas formadas por conjuntos de puntos en el plano cartesiano, calcular sus áreas, contabilizarlas, ordenarlas y representarlas gráficamente.
 
 ## 2. Objetivos
 
@@ -126,4 +126,4 @@ Cada fase deberá producir tanto los elementos de software como la documentació
 
 ---
 
-**Proyecto académico – Análisis y Diseño de Algoritmos.**
+

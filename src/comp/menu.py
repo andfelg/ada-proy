@@ -29,9 +29,9 @@ except ModuleNotFoundError:  # Permite importar el módulo desde la raíz del pr
     from src.classes.Figura import Figura
 
 try:
-    from func.area import calcular_area
+    from func.area import calcular_area, ordenar_por_area
 except ModuleNotFoundError:  # Permite importar el módulo desde la raíz del proyecto.
-    from src.func.area import calcular_area
+    from src.func.area import calcular_area, ordenar_por_area
 
 
 # ---------------------------------------------------------------------------
@@ -93,6 +93,9 @@ TIPOS = (
 
 TIPOS_POR_CLAVE = {tipo["clave"]: tipo for tipo in TIPOS}
 
+# Con más figuras que este número, la leyenda del plano se resume por tipo.
+LEYENDA_MAX_INDIVIDUAL = 5
+
 
 # ---------------------------------------------------------------------------
 # Utilidades de datos
@@ -138,6 +141,16 @@ def _extraer_aristas(figura):
     Se acepta el formato principal del proyecto (lista de aristas dirigidas)
     y, por tolerancia, una lista de vértices. Así la interfaz puede recibir
     figuras producidas por cualquiera de las funciones del equipo.
+
+    Retorna:
+        Lista de aristas ``[(origen, destino), ...]`` con puntos como tuplas.
+        Los elementos mal formados se descartan.
+
+    Poscondiciones:
+        Con el formato de aristas, la salida tiene las mismas aristas, en el
+        mismo orden, que ``figura.puntos``.
+
+    Complejidad temporal: O(k). Complejidad espacial: O(k), k = aristas.
     """
     datos = getattr(figura, "puntos", None) or []
     if not datos:
@@ -165,7 +178,17 @@ def _extraer_aristas(figura):
 
 
 def _extraer_vertices(aristas):
-    """Recorre las aristas y devuelve los vértices sin repetir el cierre."""
+    """
+    Recorre las aristas y devuelve los vértices sin repetir el cierre.
+
+    Para [(p0, p1), (p1, p2), (p2, p3), (p3, p0)] retorna [p0, p1, p2, p3].
+
+    Precondiciones:
+        Las aristas son consecutivas: el destino de una es el origen de la
+        siguiente (así las construyen los algoritmos).
+
+    Complejidad temporal: O(k). Complejidad espacial: O(k), k = aristas.
+    """
     vertices = []
     for origen, destino in aristas:
         if not vertices or vertices[-1] != origen:
@@ -207,7 +230,17 @@ def _listas_demostracion():
         },
         {
             "nombre": "Lista 2 · Cuadrados",
-            "puntos": [(1, 1), (4, 1), (4, 4), (1, 4), (6, 5)],
+            "puntos": [
+                (1, 1),
+                (4, 1),
+                (4, 4),
+                (1, 4),
+                (6, 5),
+                (6, 2),
+                (8, 2),
+                (8, 4),
+                (6, 4),
+            ],
         },
         {
             "nombre": "Lista 3 · Triángulos",
@@ -223,6 +256,9 @@ def _listas_demostracion():
                 (0, 5),
                 (4, 5),
                 (0, 8),
+                (7, 5),
+                (11, 5),
+                (7, 8),
             ],
         },
     ]
@@ -248,7 +284,18 @@ def _figuras_demostracion():
 
 
 def _normalizar_listas(listas):
-    """Admite listas de puntos o diccionarios con nombre y puntos."""
+    """
+    Admite listas de puntos o diccionarios con nombre y puntos.
+
+    Retorna:
+        Lista de diccionarios ``{"nombre": str, "puntos": [(x, y), ...]}``,
+        uno por lista de entrada y en el mismo orden. Se descartan los
+        valores que no tienen forma de punto; los puntos repetidos se
+        conservan, porque son parte de la entrada.
+
+    Complejidad temporal: O(P). Complejidad espacial: O(P), P = total de
+    puntos.
+    """
     if isinstance(listas, dict):
         entradas = [
             {"nombre": nombre, "puntos": puntos}
@@ -276,7 +323,23 @@ def _normalizar_listas(listas):
 
 
 class FiguraItem:
-    """Figura preparada para ser mostrada por la interfaz."""
+    """
+    Figura preparada para ser mostrada por la interfaz.
+
+    Envuelve un objeto Figura sin modificarlo y agrega los datos que
+    necesitan las pantallas.
+
+    Atributos:
+        figura: el objeto Figura original.
+        clave: tipo usado para agrupar (una clave de TIPOS o "otra").
+        nombre: nombre visible, por ejemplo "Cuadrado 2".
+        tipo_original: ``figura.tipo`` tal como lo entregó el algoritmo.
+        area: ``figura.area``, sin recalcular.
+        aristas: aristas de ``figura.puntos`` (ver ``_extraer_aristas``).
+        vertices: vértices obtenidos de las aristas, sin repetir el cierre.
+
+    Complejidad temporal y espacial de la construcción: O(k), k = aristas.
+    """
 
     def __init__(self, figura, clave, nombre):
         self.figura = figura
@@ -289,7 +352,28 @@ class FiguraItem:
 
 
 def _preparar_items(figuras):
-    """Convierte objetos Figura en elementos con nombre e información útil."""
+    """
+    Convierte objetos Figura en elementos con nombre e información útil.
+
+    Parámetros:
+        figuras: lista de objetos Figura.
+
+    Retorna:
+        Lista de FiguraItem en el mismo orden que la entrada.
+
+    Precondiciones:
+        Para que la numeración vaya de menor a mayor área, la entrada debe
+        estar ordenada por área (``_preparar_datos`` la ordena antes con
+        Merge Sort).
+
+    Poscondiciones:
+        - Hay un FiguraItem por cada Figura: no se pierde ninguna.
+        - Dentro de cada tipo los nombres se numeran 1, 2, 3... según el
+          orden de la entrada.
+
+    Complejidad temporal: O(f) (cada figura tiene a lo sumo 4 aristas).
+    Complejidad espacial: O(f), f = cantidad de figuras.
+    """
     items = []
     contadores = {tipo["clave"]: 0 for tipo in TIPOS}
 
@@ -310,6 +394,53 @@ def _preparar_items(figuras):
         items.append(FiguraItem(figura, clave, nombre))
 
     return items
+
+
+def _preparar_datos(figuras):
+    """
+    Ordena las figuras con Merge Sort, las convierte y las agrupa por tipo.
+
+    Es la parte de la ventana principal que no depende de Tkinter, por lo que
+    puede probarse sin pantalla.
+
+    Parámetros:
+        figuras: iterable de objetos Figura (con ``tipo``, ``puntos`` y
+            ``area``), en cualquier orden.
+
+    Retorna:
+        Tupla ``(items, por_tipo)``:
+            items: lista de FiguraItem ordenada de menor a mayor área.
+            por_tipo: diccionario {clave de TIPOS: lista de FiguraItem}.
+
+    Precondiciones:
+        Cada figura tiene un área numérica (o convertible a número).
+
+    Poscondiciones:
+        - ``len(items) == len(figuras)``: no se pierde ninguna figura.
+        - ``items`` está en orden ascendente por área. El orden lo produce
+          ``ordenar_por_area`` (Merge Sort), que es estable: a igual área se
+          conserva el orden de llegada.
+        - La numeración ("Cuadrado 1", "Cuadrado 2", ...) sigue ese orden.
+        - Cada lista de ``por_tipo`` está ordenada por área porque se llena
+          recorriendo ``items`` en orden; no se vuelve a ordenar.
+        - Las figuras de tipo desconocido quedan en ``items`` pero no en
+          ``por_tipo``.
+
+    Complejidad temporal:
+        O(f log f) por Merge Sort, más O(f) por la conversión y la
+        agrupación, donde f es la cantidad de figuras.
+
+    Complejidad espacial:
+        O(f).
+    """
+    items = _preparar_items(ordenar_por_area(list(figuras)))
+
+    por_tipo = {tipo["clave"]: [] for tipo in TIPOS}
+    for item in items:
+        if item.clave in por_tipo:
+            por_tipo[item.clave].append(item)
+
+    return items, por_tipo
 
 
 def _color_item(item):
@@ -398,6 +529,7 @@ class PlanoCartesiano(tk.Canvas):
                     "color": _color_item(item),
                     "nombre": item.nombre,
                     "area": item.area,
+                    "clave": item.clave,
                 }
             )
             self._puntos.extend(item.vertices)
@@ -451,9 +583,17 @@ class PlanoCartesiano(tk.Canvas):
         rango_x = xmax - xmin
         rango_y = ymax - ymin
         margen = 56
+
+        # La leyenda ocupa una franja superior reservada para que no tape
+        # ninguna parte del dibujo.
+        leyenda = self._entradas_leyenda()
+        alto_leyenda = 18 * len(leyenda) + 16 if leyenda else 0
+        margen_superior = max(margen, 12 + alto_leyenda + 28) if leyenda else margen
+        alto_util = alto - margen - margen_superior
+
         escala = min(
             (ancho - 2 * margen) / rango_x,
-            (alto - 2 * margen) / rango_y,
+            alto_util / rango_y if alto_util > 0 else 0,
         )
         if escala <= 0:
             escala = 1
@@ -461,7 +601,7 @@ class PlanoCartesiano(tk.Canvas):
         ancho_dibujo = rango_x * escala
         alto_dibujo = rango_y * escala
         desplazamiento_x = (ancho - ancho_dibujo) / 2
-        desplazamiento_y = (alto - alto_dibujo) / 2
+        desplazamiento_y = margen_superior + (alto_util - alto_dibujo) / 2
 
         def a_pantalla(punto):
             return (
@@ -574,6 +714,21 @@ class PlanoCartesiano(tk.Canvas):
                     width=1,
                 )
 
+        # Puntos sueltos (pantalla de puntos): se marcan con un círculo propio,
+        # ya que no pertenecen a ninguna figura.
+        if not self._figuras:
+            for punto in self._puntos:
+                px, py = a_pantalla(punto)
+                self.create_oval(
+                    px - 4.5,
+                    py - 4.5,
+                    px + 4.5,
+                    py + 4.5,
+                    fill=COLOR_ACENTO,
+                    outline=COLOR_PANEL,
+                    width=1.5,
+                )
+
         # Etiquetas de puntos
         puntos_unicos = []
         for punto in puntos:
@@ -597,9 +752,7 @@ class PlanoCartesiano(tk.Canvas):
                 )
 
         # Leyenda
-        if self._figuras:
-            visibles = self._figuras[:8]
-            alto_leyenda = 18 * len(visibles) + 16
+        if leyenda:
             ancho_leyenda = 260
             self.create_rectangle(
                 12,
@@ -610,18 +763,14 @@ class PlanoCartesiano(tk.Canvas):
                 outline=COLOR_BORDE,
             )
             y = 20
-            for figura in visibles:
+            for color, texto in leyenda:
                 self.create_line(
                     24,
                     y + 7,
                     44,
                     y + 7,
-                    fill=figura["color"],
+                    fill=color,
                     width=3,
-                )
-                texto = (
-                    f"{figura['nombre']} · área "
-                    f"{_formato_area(figura['area'])}"
                 )
                 self.create_text(
                     52,
@@ -633,16 +782,42 @@ class PlanoCartesiano(tk.Canvas):
                 )
                 y += 18
 
-            restantes = len(self._figuras) - len(visibles)
-            if restantes > 0:
-                self.create_text(
-                    24,
-                    y,
-                    text=f"+ {restantes} figuras más",
-                    anchor="nw",
-                    fill=COLOR_TEXTO_SUAVE,
-                    font=FUENTE_PEQUENA,
+    def _entradas_leyenda(self):
+        """
+        Líneas de la leyenda como pares (color, texto).
+
+        Con pocas figuras se lista cada una con su área. Con más de
+        ``LEYENDA_MAX_INDIVIDUAL`` se resume por tipo (cantidad de figuras),
+        para que la leyenda tenga como máximo una línea por tipo.
+        """
+        if not self._figuras:
+            return []
+
+        if len(self._figuras) <= LEYENDA_MAX_INDIVIDUAL:
+            return [
+                (
+                    figura["color"],
+                    f"{figura['nombre']} · área {_formato_area(figura['area'])}",
                 )
+                for figura in self._figuras
+            ]
+
+        conteo = {}
+        for figura in self._figuras:
+            clave = figura.get("clave")
+            conteo[clave] = conteo.get(clave, 0) + 1
+
+        entradas = []
+        for tipo in TIPOS:
+            cantidad = conteo.pop(tipo["clave"], 0)
+            if cantidad:
+                entradas.append(
+                    (tipo["color"], f"{tipo['plural']} · {cantidad} figura(s)")
+                )
+        otras = sum(conteo.values())
+        if otras:
+            entradas.append(("#7a8699", f"Otras · {otras} figura(s)"))
+        return entradas
 
 
 # ---------------------------------------------------------------------------
@@ -1202,10 +1377,9 @@ class PantallaFiguras(tk.Frame):
         self._refrescar()
 
     def _refrescar(self):
-        self.items = sorted(
-            self.app.por_tipo.get(self.clave, []),
-            key=lambda item: _numero_area(item.area),
-        )
+        """Llena la tabla y el plano con las figuras del tipo de la pantalla."""
+        # El grupo ya viene ordenado por área (Merge Sort en _preparar_datos).
+        self.items = list(self.app.por_tipo.get(self.clave, []))
 
         self.arbol.delete(*self.arbol.get_children())
         for indice, item in enumerate(self.items):
@@ -1409,10 +1583,9 @@ class PantallaResumen(tk.Frame):
         self.plano.grid(row=1, column=1, sticky="nsew", padx=(10, 28), pady=(0, 24))
 
     def al_mostrar(self):
-        self.items = sorted(
-            self.app.items,
-            key=lambda item: _numero_area(item.area),
-        )
+        """Llena la tabla con todas las figuras, los conteos y el plano."""
+        # La lista ya viene ordenada por área (Merge Sort en _preparar_datos).
+        self.items = list(self.app.items)
 
         self.arbol.delete(*self.arbol.get_children())
         for indice, item in enumerate(self.items):
@@ -1474,7 +1647,21 @@ class PantallaResumen(tk.Frame):
 # ---------------------------------------------------------------------------
 
 class Aplicacion(tk.Tk):
-    """Ventana principal de la aplicación."""
+    """
+    Ventana principal de la aplicación.
+
+    Parámetros:
+        figuras: lista de objetos Figura (o una sola Figura). Si es None se
+            usan las figuras de demostración.
+        listas_puntos: listas de puntos de entrada. Si es None se usan las
+            listas de demostración.
+
+    Atributos de datos (los construye ``_preparar_datos``):
+        items: todas las figuras como FiguraItem, ordenadas por área con
+            Merge Sort.
+        por_tipo: diccionario {clave de tipo: lista de FiguraItem}, cada
+            lista en orden ascendente de área.
+    """
 
     def __init__(self, figuras=None, listas_puntos=None):
         super().__init__()
@@ -1495,16 +1682,7 @@ class Aplicacion(tk.Tk):
             figuras = [figuras]
 
         self.listas_puntos = _normalizar_listas(listas_puntos)
-        self.items = _preparar_items(list(figuras))
-        self.items.sort(key=lambda item: _numero_area(item.area))
-
-        self.por_tipo = {tipo["clave"]: [] for tipo in TIPOS}
-        for item in self.items:
-            if item.clave in self.por_tipo:
-                self.por_tipo[item.clave].append(item)
-
-        for clave in self.por_tipo:
-            self.por_tipo[clave].sort(key=lambda item: _numero_area(item.area))
+        self.items, self.por_tipo = _preparar_datos(figuras)
 
         self._construir_interfaz()
         self.mostrar("inicio")

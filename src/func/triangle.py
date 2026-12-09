@@ -17,7 +17,13 @@ def _mismo_punto(p, q):
 
 
 def _puntos_unicos(puntos):
-    """Elimina puntos repetidos conservando el orden de aparición."""
+    """
+    Elimina puntos repetidos conservando el orden de aparición.
+
+    Complejidad temporal: O(n²), pues compara cada punto con los ya
+    aceptados; queda dominada por la búsqueda de figuras.
+    Complejidad espacial: O(n).
+    """
     unicos = []
     for punto in puntos:
         if not any(_mismo_punto(punto, otro) for otro in unicos):
@@ -26,7 +32,13 @@ def _puntos_unicos(puntos):
 
 
 def _lados_al_cuadrado(p, q, r):
-    """Devuelve los tres lados al cuadrado, del menor al mayor."""
+    """
+    Devuelve los tres lados al cuadrado, del menor al mayor.
+
+    Usa sorted() sobre tres números solo para identificar el lado mayor; no
+    interviene en el ordenamiento de figuras por área.
+    Complejidad temporal: O(1). Complejidad espacial: O(1).
+    """
     return sorted(
         (
             _distancia2(p, q),
@@ -68,12 +80,28 @@ def isAcuteTriangle(puntos):
         - Puntos colineales: no se agregan porque no forman un triángulo real.
         - Triángulos rectángulos u obtusángulos: no se agregan.
 
+    Precondiciones:
+        Cada punto es un par (x, y) de números. Las comparaciones son
+        exactas (==), por lo que los resultados son exactos con coordenadas
+        enteras; con decimales no representables exactamente puede perderse
+        alguna figura por redondeo.
+
+    Poscondiciones:
+        - Cada trío de puntos distintos que forma un triángulo acutángulo
+          aparece exactamente una vez, con área = |producto cruz| / 2.
+        - La lista de entrada no se modifica.
+
     Complejidad temporal:
         O(n^3), porque se enumeran todas las combinaciones de tres puntos.
 
     Complejidad espacial:
         O(n + r), donde n es la cantidad de puntos únicos y r la cantidad de
         triángulos encontrados. En el peor caso r es O(n^3).
+
+    Pruebas realizadas (python3 -m unittest discover -s tests -v):
+        tests/test_algoritmos_geometricos.py: TestTriangulos y
+        TestConteoDeCombinaciones. tests/test_integracion.py: casos límite,
+        puntos repetidos, figuras rotadas y listas mixtas.
     """
     if not puntos:
         return []
@@ -129,12 +157,28 @@ def isRightTriangle(puntos):
         - Puntos colineales: no se agregan porque no forman un triángulo real.
         - Triángulos acutángulos u obtusángulos: no se agregan.
 
+    Precondiciones:
+        Cada punto es un par (x, y) de números. Las comparaciones son
+        exactas (==), por lo que los resultados son exactos con coordenadas
+        enteras; con decimales no representables exactamente puede perderse
+        alguna figura por redondeo.
+
+    Poscondiciones:
+        - Cada trío de puntos distintos que forma un triángulo rectángulo
+          aparece exactamente una vez, con área = |producto cruz| / 2.
+        - La lista de entrada no se modifica.
+
     Complejidad temporal:
         O(n^3), porque se enumeran todas las combinaciones de tres puntos.
 
     Complejidad espacial:
         O(n + r), donde n es la cantidad de puntos únicos y r la cantidad de
         triángulos encontrados. En el peor caso r es O(n^3).
+
+    Pruebas realizadas (python3 -m unittest discover -s tests -v):
+        tests/test_algoritmos_geometricos.py: TestTriangulos y
+        TestConteoDeCombinaciones. tests/test_integracion.py: casos límite,
+        puntos repetidos, figuras rotadas y listas mixtas.
     """
     if not puntos:
         return []

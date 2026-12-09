@@ -56,7 +56,13 @@ def _crear_rectangulo(vertices):
 
 
 def _puntos_unicos(puntos):
-    """Elimina puntos repetidos conservando el orden de aparición."""
+    """
+    Elimina puntos repetidos conservando el orden de aparición.
+
+    Complejidad temporal: O(n²), pues compara cada punto con los ya
+    aceptados; queda dominada por la búsqueda de figuras.
+    Complejidad espacial: O(n).
+    """
     unicos = []
     for punto in puntos:
         if not any(_mismo_punto(punto, otro) for otro in unicos):
@@ -90,6 +96,19 @@ def isRect(puntos):
           dos diagonales distintas con el mismo punto medio y la misma longitud.
         - Cuadrados: se excluyen de la lista de rectángulos.
 
+    Precondiciones:
+        Cada punto es un par (x, y) de números. Las comparaciones son
+        exactas (==), por lo que los resultados son exactos con coordenadas
+        enteras; con decimales no representables exactamente puede perderse
+        alguna figura por redondeo.
+
+    Poscondiciones:
+        - Cada conjunto de cuatro puntos distintos que forma un rectángulo no
+          cuadrado aparece exactamente una vez.
+        - Las aristas recorren el borde en orden (no cruzan diagonales) y el
+          área es base · altura.
+        - La lista de entrada no se modifica.
+
     Complejidad temporal:
         O(n^4), donde n es la cantidad de puntos únicos, porque se enumeran
         todas las combinaciones de cuatro puntos y cada comprobación es O(1).
@@ -97,6 +116,11 @@ def isRect(puntos):
     Complejidad espacial:
         O(n + r), donde n es la cantidad de puntos únicos y r es la cantidad de
         rectángulos encontrados. En el peor caso r es O(n^4).
+
+    Pruebas realizadas (python3 -m unittest discover -s tests -v):
+        tests/test_algoritmos_geometricos.py: TestRectangulos.
+        tests/test_integracion.py: rectángulo rotado, exclusión de cuadrados
+        y conteos con las listas de main.py.
     """
     if not puntos:
         return []

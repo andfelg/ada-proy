@@ -17,7 +17,13 @@ def _mismo_punto(p, q):
 
 
 def _puntos_unicos(puntos):
-    """Elimina puntos repetidos conservando el orden de aparición."""
+    """
+    Elimina puntos repetidos conservando el orden de aparición.
+
+    Complejidad temporal: O(n²), pues compara cada punto con los ya
+    aceptados; queda dominada por la búsqueda de figuras.
+    Complejidad espacial: O(n).
+    """
     unicos = []
     for punto in puntos:
         if not any(_mismo_punto(punto, otro) for otro in unicos):
@@ -79,12 +85,29 @@ def isSquare(puntos):
         - Puntos colineales o rectángulos no cuadrados: no se agregan.
         - Cuadrados rotados: se detectan igual que los alineados a los ejes.
 
+    Precondiciones:
+        Cada punto es un par (x, y) de números. Las comparaciones son
+        exactas (==), por lo que los resultados son exactos con coordenadas
+        enteras; con decimales no representables exactamente puede perderse
+        alguna figura por redondeo.
+
+    Poscondiciones:
+        - Cada conjunto de cuatro puntos distintos que forma un cuadrado
+          aparece exactamente una vez.
+        - Las aristas recorren el borde en orden y el área es lado².
+        - La lista de entrada no se modifica.
+
     Complejidad temporal:
         O(n^4), porque se enumeran todas las combinaciones de cuatro puntos.
 
     Complejidad espacial:
         O(n + r), donde n es la cantidad de puntos únicos y r la cantidad de
         cuadrados encontrados. En el peor caso r es O(n^4).
+
+    Pruebas realizadas (python3 -m unittest discover -s tests -v):
+        tests/test_algoritmos_geometricos.py: TestCuadrados.
+        tests/test_integracion.py: cuadrado rotado, puntos repetidos y áreas
+        iguales en listas distintas.
     """
     if not puntos:
         return []
