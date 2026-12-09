@@ -1,14 +1,16 @@
 class Figura:
 
-    def __init__(self, tipo, puntos):
+    def __init__(self, tipo, puntos, area=0):
         """ 
-        tipos: Rectángulo, Cuadrado, 
-        un Triángulo Acutángulo 
-        y un Triángulo Rectángulo
+        tipos: rectangulo, cuadrado,
+        triangulo acutangulo y triangulo rectangulo
+
+        El área es opcional para conservar la compatibilidad con las figuras
+        que todavía se crean sin cálculo previo.
         """
         self.tipo = tipo
         self.puntos = puntos
-        self.area = 0
+        self.area = area
 
     def obtener_puntos(self):
         return self.puntos
